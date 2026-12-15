@@ -1,15 +1,13 @@
 import 'package:finance_house/core/di/get_it_instance.dart';
 import 'package:finance_house/core/router/app_routes.dart';
-import 'package:finance_house/features/beneficiaries/presentation/bloc/beneficiaries_bloc.dart';
 import 'package:finance_house/features/beneficiaries/presentation/screens/add_beneficiary_screen.dart';
 import 'package:finance_house/features/beneficiaries/presentation/screens/beneficiaries_screen.dart';
 import 'package:finance_house/features/landing/presentation/screens/landing_screen.dart';
-import 'package:finance_house/features/landing/presentation/cubit/landing_cubit.dart';
+import 'package:finance_house/features/beneficiaries/domain/entities/beneficiary.dart';
 import 'package:finance_house/features/top_up/presentation/bloc/top_up_bloc.dart';
 import 'package:finance_house/features/top_up/presentation/screens/top_up_result_screen.dart';
 import 'package:finance_house/features/top_up/presentation/screens/top_up_screen.dart';
 import 'package:finance_house/features/top_up/domain/entities/transaction_result.dart';
-import 'package:finance_house/features/wallet/presentation/bloc/wallet_bloc.dart';
 import 'package:finance_house/features/wallet/presentation/screens/transaction_history_screen.dart';
 import 'package:finance_house/features/wallet/presentation/screens/wallet_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,104 +21,56 @@ GoRouter createAppRouter() {
     navigatorKey: _rootNavigatorKey,
     initialLocation: AppRoutes.landing,
     routes: [
-      GoRoute(
-        path: AppRoutes.landing,
-        builder: (context, state) => MultiBlocProvider(
-          providers: [
-            BlocProvider<LandingCubit>(create: (_) => getIt<LandingCubit>()),
-            BlocProvider<WalletBloc>(create: (_) => getIt<WalletBloc>()),
-            BlocProvider<BeneficiariesBloc>(
-              create: (_) => getIt<BeneficiariesBloc>(),
-            ),
-          ],
-          child: const LandingScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.beneficiaries,
-        builder: (context, state) => MultiBlocProvider(
-          providers: [
-            BlocProvider<BeneficiariesBloc>(
-              create: (_) => getIt<BeneficiariesBloc>(),
-            ),
-            BlocProvider<WalletBloc>(create: (_) => getIt<WalletBloc>()),
-          ],
-          child: const BeneficiariesScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.addBeneficiary,
-        pageBuilder: (context, state) => _slideUpPage(
-          state: state,
-          child: BlocProvider<BeneficiariesBloc>.value(
-            value: state.extra is BeneficiariesBloc
-                ? state.extra! as BeneficiariesBloc
-                : getIt<BeneficiariesBloc>(),
-            child: const AddBeneficiaryScreen(),
+      ShellRoute(
+        builder: (context, state, child) => child,
+        routes: [
+          GoRoute(
+            path: AppRoutes.landing,
+            builder: (context, state) => const LandingScreen(),
           ),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.topUp,
-        pageBuilder: (context, state) => _slideUpPage(
-          state: state,
-          child: MultiBlocProvider(
-            providers: [
-              state.extra is TopUpRouteArguments
-                  ? BlocProvider<WalletBloc>.value(
-                      value: (state.extra! as TopUpRouteArguments).walletBloc,
-                    )
-                  : BlocProvider<WalletBloc>(
-                      create: (_) => getIt<WalletBloc>(),
-                    ),
-              state.extra is TopUpRouteArguments
-                  ? BlocProvider<BeneficiariesBloc>.value(
-                      value: (state.extra! as TopUpRouteArguments)
-                          .beneficiariesBloc,
-                    )
-                  : BlocProvider<BeneficiariesBloc>(
-                      create: (_) => getIt<BeneficiariesBloc>(),
-                    ),
-              BlocProvider<TopUpBloc>(create: (_) => getIt<TopUpBloc>()),
-            ],
-            child: TopUpScreen(
-              initialBeneficiary: state.extra is TopUpRouteArguments
-                  ? (state.extra! as TopUpRouteArguments).beneficiary
-                  : null,
+          GoRoute(
+            path: AppRoutes.beneficiaries,
+            builder: (context, state) => const BeneficiariesScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.addBeneficiary,
+            pageBuilder: (context, state) =>
+                _slideUpPage(state: state, child: const AddBeneficiaryScreen()),
+          ),
+          GoRoute(
+            path: AppRoutes.topUp,
+            pageBuilder: (context, state) => _slideUpPage(
+              state: state,
+              child: BlocProvider<TopUpBloc>(
+                create: (_) => getIt<TopUpBloc>(),
+                child: TopUpScreen(
+                  initialBeneficiary: state.extra is Beneficiary
+                      ? state.extra! as Beneficiary
+                      : null,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.topUpResult,
-        pageBuilder: (context, state) => _slideUpPage(
-          state: state,
-          child: TopUpResultScreen(
-            result: state.extra is TransactionResult
-                ? state.extra! as TransactionResult
-                : null,
-          ),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.wallet,
-        builder: (context, state) => MultiBlocProvider(
-          providers: [
-            BlocProvider<LandingCubit>(create: (_) => getIt<LandingCubit>()),
-            BlocProvider<WalletBloc>(create: (_) => getIt<WalletBloc>()),
-            BlocProvider<BeneficiariesBloc>(
-              create: (_) => getIt<BeneficiariesBloc>(),
+          GoRoute(
+            path: AppRoutes.topUpResult,
+            pageBuilder: (context, state) => _slideUpPage(
+              state: state,
+              child: TopUpResultScreen(
+                result: state.extra is TransactionResult
+                    ? state.extra! as TransactionResult
+                    : null,
+              ),
             ),
-          ],
-          child: const WalletScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.transactionHistory,
-        builder: (context, state) => BlocProvider<WalletBloc>(
-          create: (_) => getIt<WalletBloc>(),
-          child: const TransactionHistoryScreen(),
-        ),
+          ),
+          GoRoute(
+            path: AppRoutes.wallet,
+            builder: (context, state) => const WalletScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.transactionHistory,
+            builder: (context, state) => const TransactionHistoryScreen(),
+          ),
+        ],
       ),
     ],
   );

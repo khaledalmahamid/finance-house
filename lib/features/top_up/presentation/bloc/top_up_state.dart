@@ -28,6 +28,16 @@ class TopUpState extends Equatable {
     this.failure,
   });
 
+  bool get isLoadingOptions =>
+      options.isEmpty &&
+      (optionsStatus == TopUpLoadStatus.initial ||
+          optionsStatus == TopUpLoadStatus.loading);
+
+  bool get isProcessing => submissionStatus == TopUpSubmissionStatus.processing;
+
+  bool get canSubmit =>
+      selectedBeneficiary != null && selectedOption != null && !isProcessing;
+
   TopUpState copyWith({
     TopUpLoadStatus? optionsStatus,
     TopUpSubmissionStatus? submissionStatus,

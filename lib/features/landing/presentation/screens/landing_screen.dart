@@ -24,9 +24,12 @@ class LandingScreen extends StatelessWidget {
     return BlocBuilder<LandingCubit, LandingState>(
       builder: (context, state) {
         return Scaffold(
-          body: IndexedStack(index: state.selectedIndex, children: _screens),
+          body: IndexedStack(
+            index: state.selectedTab.index,
+            children: _screens,
+          ),
           bottomNavigationBar: CustomBottomNavBarWidget(
-            selectedIndex: state.selectedIndex,
+            selectedTab: state.selectedTab,
             onDestinationSelected: landingCubit.changeTab,
           ),
         );

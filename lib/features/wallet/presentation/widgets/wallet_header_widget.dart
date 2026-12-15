@@ -1,3 +1,4 @@
+import 'package:finance_house/core/constants/app_assets.dart';
 import 'package:finance_house/core/constants/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,17 +15,13 @@ class WalletHeaderWidget extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: AppColors.primaryDeep,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.account_balance_outlined,
-                color: AppColors.surface,
-                size: 18,
+            Semantics(
+              label: 'Finance House',
+              child: Image.asset(
+                AppAssets.financeHouseLogo,
+                width: 30,
+                height: 30,
+                fit: BoxFit.contain,
               ),
             ),
             const SizedBox(width: 8),

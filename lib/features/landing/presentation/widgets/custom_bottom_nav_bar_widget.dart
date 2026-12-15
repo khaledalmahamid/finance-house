@@ -1,15 +1,16 @@
 import 'package:finance_house/core/constants/app_colors.dart';
 import 'package:finance_house/core/utils/app_breakpoints.dart';
+import 'package:finance_house/features/landing/presentation/cubit/landing_tab.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Renders the shared bottom navigation bar.
 class CustomBottomNavBarWidget extends StatelessWidget {
-  final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
+  final LandingTab selectedTab;
+  final ValueChanged<LandingTab> onDestinationSelected;
 
   const CustomBottomNavBarWidget({
     super.key,
-    required this.selectedIndex,
+    required this.selectedTab,
     required this.onDestinationSelected,
   });
 
@@ -37,8 +38,9 @@ class CustomBottomNavBarWidget extends StatelessWidget {
                     height: 76,
                     labelBehavior:
                         NavigationDestinationLabelBehavior.alwaysShow,
-                    selectedIndex: selectedIndex,
-                    onDestinationSelected: onDestinationSelected,
+                    selectedIndex: selectedTab.index,
+                    onDestinationSelected: (index) =>
+                        onDestinationSelected(LandingTab.values[index]),
                     destinations: const [
                       NavigationDestination(
                         icon: Icon(Icons.home_outlined),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:finance_house/core/error/exceptions.dart';
 import 'package:finance_house/core/storage/local_storage.dart';
+import 'package:finance_house/core/storage/storage_keys.dart';
 import 'package:finance_house/features/top_up/data/models/top_up_option_model.dart';
 import 'package:finance_house/features/top_up/data/models/transaction_result_model.dart';
 
@@ -14,15 +15,13 @@ abstract class TopUpLocalDataSource {
 
 /// Stores and retrieves top-up snapshots locally.
 class TopUpLocalDataSourceImpl implements TopUpLocalDataSource {
-  static const _optionsKey = 'top_up_options';
-  static const _resultKey = 'top_up_result';
   final LocalStorage storage;
 
   const TopUpLocalDataSourceImpl(this.storage);
 
   @override
   Future<List<TopUpOptionModel>> getCachedTopUpOptions() async {
-    final raw = storage.getString(_optionsKey);
+    final raw = storage.getString(StorageKeys.topUpOptions);
     if (raw == null || raw.isEmpty) {
       throw const CacheException('Cached top-up options were not found.');
     }
@@ -46,7 +45,7 @@ class TopUpLocalDataSourceImpl implements TopUpLocalDataSource {
   @override
   Future<void> cacheTopUpOptions(List<TopUpOptionModel> options) async {
     if (!await storage.setString(
-      _optionsKey,
+      StorageKeys.topUpOptions,
       jsonEncode(options.map((option) => option.toJson()).toList()),
     )) {
       throw const CacheException('Could not cache top-up options.');
@@ -55,7 +54,10 @@ class TopUpLocalDataSourceImpl implements TopUpLocalDataSource {
 
   @override
   Future<void> cacheTransactionResult(TransactionResultModel result) async {
-    if (!await storage.setString(_resultKey, jsonEncode(result.toJson()))) {
+    if (!await storage.setString(
+      StorageKeys.topUpResult,
+      jsonEncode(result.toJson()),
+    )) {
       throw const CacheException('Could not cache top-up result.');
     }
   }

@@ -23,7 +23,7 @@ extension TransactionStatusExtension on TransactionStatus {
   };
 
   IconData get icon => switch (this) {
-    TransactionStatus.successful => Icons.arrow_upward,
+    TransactionStatus.successful => Icons.check_circle_outline,
     TransactionStatus.failed => Icons.close,
     TransactionStatus.pending => Icons.schedule,
   };

@@ -17,7 +17,7 @@ void registerNetworkDependencies({ConnectivityService? connectivityService}) {
   } else {
     getIt.registerSingleton<ConnectivityService>(connectivityService);
   }
-  getIt.registerFactory<ConnectivityCubit>(
+  getIt.registerLazySingleton<ConnectivityCubit>(
     () => ConnectivityCubit(getIt<ConnectivityService>()),
   );
   getIt.registerLazySingleton<Dio>(

@@ -27,3 +27,8 @@ class LoadTransactionHistoryEvent extends WalletEvent {
 class RefreshTransactionHistoryEvent extends WalletEvent {
   const RefreshTransactionHistoryEvent();
 }
+
+/// Requests the next transaction history page.
+class LoadMoreTransactionHistoryEvent extends WalletEvent {
+  const LoadMoreTransactionHistoryEvent();
+}

@@ -1,11 +1,11 @@
 import 'package:finance_house/core/constants/app_colors.dart';
-import 'package:finance_house/core/network/connectivity_cubit.dart';
-import 'package:finance_house/core/network/connectivity_state.dart';
+import 'package:finance_house/core/enums/content_phase.dart';
 import 'package:finance_house/core/router/app_routes.dart';
 import 'package:finance_house/core/widgets/custom_empty_widget.dart';
 import 'package:finance_house/core/widgets/custom_error_widget.dart';
 import 'package:finance_house/core/widgets/custom_loading_widget.dart';
 import 'package:finance_house/core/widgets/custom_status_banner_widget.dart';
+import 'package:finance_house/core/widgets/custom_connectivity_banner_widget.dart';
 import 'package:finance_house/core/utils/app_breakpoints.dart';
 import 'package:finance_house/core/widgets/custom_bottom_notification_widget.dart';
 import 'package:finance_house/core/widgets/custom_button_widget.dart';
@@ -17,8 +17,6 @@ import 'package:finance_house/features/beneficiaries/presentation/bloc/beneficia
 import 'package:finance_house/features/beneficiaries/presentation/bloc/beneficiaries_state.dart';
 import 'package:finance_house/features/beneficiaries/presentation/widgets/beneficiaries_header_widget.dart';
 import 'package:finance_house/features/beneficiaries/presentation/widgets/beneficiary_card.dart';
-import 'package:finance_house/features/top_up/presentation/screens/top_up_screen.dart';
-import 'package:finance_house/features/wallet/presentation/bloc/wallet_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,69 +34,54 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<BeneficiariesBloc>().add(const LoadBeneficiariesEvent());
+    final bloc = context.read<BeneficiariesBloc>();
+    if (bloc.state.loadStatus == BeneficiariesLoadStatus.initial) {
+      bloc.add(const LoadBeneficiariesEvent());
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: BlocListener<ConnectivityCubit, ConnectivityState>(
+      body: BlocListener<BeneficiariesBloc, BeneficiariesState>(
         listenWhen: (previous, current) =>
-            !previous.isOnline && current.isOnline,
+            previous.mutationStatus != current.mutationStatus,
         listener: (context, state) {
-          context.read<BeneficiariesBloc>().add(
-            const RefreshBeneficiariesEvent(),
-          );
+          final message =
+              state.mutationStatus == BeneficiariesMutationStatus.success
+              ? state.mutationSuccessMessage
+              : state.mutationStatus == BeneficiariesMutationStatus.failure
+              ? state.mutationFailure?.message
+              : null;
+          if (message != null) {
+            CustomBottomNotificationWidget.show(
+              context,
+              message: message,
+              type: state.mutationStatus == BeneficiariesMutationStatus.success
+                  ? CustomBottomNotificationType.success
+                  : CustomBottomNotificationType.error,
+            );
+          }
         },
-        child: BlocListener<BeneficiariesBloc, BeneficiariesState>(
-          listenWhen: (previous, current) =>
-              previous.mutationStatus != current.mutationStatus,
-          listener: (context, state) {
-            final message =
-                state.mutationStatus == BeneficiariesMutationStatus.success
-                ? state.mutationSuccessMessage
-                : state.mutationStatus == BeneficiariesMutationStatus.failure
-                ? state.mutationFailure?.message
-                : null;
-            if (message != null) {
-              CustomBottomNotificationWidget.show(
-                context,
-                message: message,
-                type:
-                    state.mutationStatus == BeneficiariesMutationStatus.success
-                    ? CustomBottomNotificationType.success
-                    : CustomBottomNotificationType.error,
-              );
-            }
+        child: BlocBuilder<BeneficiariesBloc, BeneficiariesState>(
+          buildWhen: (previous, current) =>
+              previous.loadStatus != current.loadStatus ||
+              previous.mutationStatus != current.mutationStatus ||
+              previous.beneficiaries != current.beneficiaries ||
+              previous.loadFailure != current.loadFailure ||
+              previous.mutationFailure != current.mutationFailure ||
+              previous.dataFromCache != current.dataFromCache,
+          builder: (context, state) {
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey(state.contentPhase),
+                child: _buildContent(context, state, state.contentPhase),
+              ),
+            );
           },
-          child: BlocBuilder<ConnectivityCubit, ConnectivityState>(
-            builder: (context, connectivityState) =>
-                BlocBuilder<BeneficiariesBloc, BeneficiariesState>(
-                  buildWhen: (previous, current) =>
-                      previous.loadStatus != current.loadStatus ||
-                      previous.mutationStatus != current.mutationStatus ||
-                      previous.beneficiaries != current.beneficiaries ||
-                      previous.loadFailure != current.loadFailure ||
-                      previous.mutationFailure != current.mutationFailure ||
-                      previous.dataFromCache != current.dataFromCache,
-                  builder: (context, state) {
-                    final isOffline = !connectivityState.isOnline;
-                    return AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: KeyedSubtree(
-                        key: ValueKey(_contentPhase(state)),
-                        child: _buildContent(
-                          context,
-                          state,
-                          isOffline: isOffline,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-          ),
         ),
       ),
     );
@@ -106,23 +89,17 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
 
   Widget _buildContent(
     BuildContext context,
-    BeneficiariesState state, {
-    required bool isOffline,
-  }) {
+    BeneficiariesState state,
+    ContentPhase phase,
+  ) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPadding = AppBreakpoints.horizontalPadding(screenWidth);
-    final hasBeneficiaries = state.beneficiaries.isNotEmpty;
-    final isInitialLoading =
-        !hasBeneficiaries &&
-        (state.loadStatus == BeneficiariesLoadStatus.initial ||
-            state.loadStatus == BeneficiariesLoadStatus.loading);
 
-    if (isInitialLoading) {
+    if (phase == ContentPhase.loading) {
       return const CustomLoadingWidget(message: 'Loading beneficiaries…');
     }
 
-    if (!hasBeneficiaries &&
-        state.loadStatus == BeneficiariesLoadStatus.failure) {
+    if (phase == ContentPhase.error) {
       return CustomErrorWidget(
         message: state.loadFailure?.message ?? 'Unable to load beneficiaries.',
         onRetry: () => context.read<BeneficiariesBloc>().add(
@@ -131,21 +108,17 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
       );
     }
 
-    if (!hasBeneficiaries) {
+    if (phase == ContentPhase.empty) {
       return CustomEmptyWidget(
         icon: Icons.people_outline,
         title: 'No beneficiaries yet',
         description: 'Add a beneficiary to start a top-up.',
         actionLabel: 'Add beneficiary',
-        onAction: () => context.push(
-          AppRoutes.addBeneficiary,
-          extra: context.read<BeneficiariesBloc>(),
-        ),
+        onAction: () => context.push(AppRoutes.addBeneficiary),
       );
     }
 
-    final isMutating =
-        state.mutationStatus == BeneficiariesMutationStatus.loading;
+    final isMutating = state.isMutating;
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -169,35 +142,17 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                   monthlyLimitFils: state.beneficiaries.first.monthlyLimitFils,
                   onAdd: isMutating
                       ? null
-                      : () => context.push(
-                          AppRoutes.addBeneficiary,
-                          extra: context.read<BeneficiariesBloc>(),
-                        ),
+                      : () => context.push(AppRoutes.addBeneficiary),
                 ),
                 const SizedBox(height: 20),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  child: isOffline
-                      ? const CustomStatusBannerWidget(
-                          key: ValueKey('beneficiaries-offline'),
-                          icon: Icons.cloud_off_outlined,
-                          message: 'You are offline. Showing your latest saved beneficiaries.',
-                        )
-                      : !isOffline &&
-                            state.loadStatus == BeneficiariesLoadStatus.failure
-                      ? CustomStatusBannerWidget(
-                          key: const ValueKey('beneficiaries-refresh-failure'),
-                          icon: Icons.info_outline,
-                          message:
-                              state.loadFailure?.message ?? 'Refresh failed.',
-                        )
-                      : const SizedBox(
-                          key: ValueKey('beneficiaries-online'),
-                          height: 0,
-                        ),
+                const CustomConnectivityBannerWidget(
+                  message: 'You are offline. Showing your latest saved beneficiaries.',
                 ),
+                if (state.loadStatus == BeneficiariesLoadStatus.failure)
+                  CustomStatusBannerWidget(
+                    icon: Icons.info_outline,
+                    message: state.loadFailure?.message ?? 'Refresh failed.',
+                  ),
                 const SizedBox(height: 24),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -213,14 +168,8 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
                     child: BeneficiaryCard(
                       beneficiary: beneficiary,
                       isRemoving: isMutating,
-                      onTopUp: () => context.push(
-                        AppRoutes.topUp,
-                        extra: TopUpRouteArguments(
-                          walletBloc: context.read<WalletBloc>(),
-                          beneficiariesBloc: context.read<BeneficiariesBloc>(),
-                          beneficiary: beneficiary,
-                        ),
-                      ),
+                      onTopUp: () =>
+                          context.push(AppRoutes.topUp, extra: beneficiary),
                       onRemove: () => _confirmRemoval(context, beneficiary),
                     ),
                   ),
@@ -231,21 +180,6 @@ class _BeneficiariesScreenState extends State<BeneficiariesScreen> {
         ),
       ),
     );
-  }
-
-  String _contentPhase(BeneficiariesState state) {
-    final hasBeneficiaries = state.beneficiaries.isNotEmpty;
-    if (!hasBeneficiaries &&
-        (state.loadStatus == BeneficiariesLoadStatus.initial ||
-            state.loadStatus == BeneficiariesLoadStatus.loading)) {
-      return 'loading';
-    }
-    if (!hasBeneficiaries &&
-        state.loadStatus == BeneficiariesLoadStatus.failure) {
-      return 'error';
-    }
-    if (!hasBeneficiaries) return 'empty';
-    return 'ready';
   }
 
   Future<void> _confirmRemoval(

@@ -62,10 +62,11 @@ void main() {
       MockApi(dio);
       final apiClient = ApiClient(dio);
 
-      final response = await apiClient.get<List<dynamic>>(
+      final response = await apiClient.get<Map<String, dynamic>>(
         '/wallet/transactions',
+        queryParameters: {'page': 1, 'limit': 20},
       );
-      final transactions = response.data!
+      final transactions = (response.data!['items'] as List)
           .map(
             (item) => TransactionModel.fromJson(item as Map<String, dynamic>),
           )
@@ -79,6 +80,42 @@ void main() {
       expect(transactions[1].totalFils, 2300);
     },
   );
+
+  test('paginates transactions in stable newest-first order', () async {
+    final fixture = List<Map<String, dynamic>>.generate(5, (index) {
+      final createdAt = DateTime.utc(2024, 9, 18 - index);
+      return {
+        'id': 'transaction-$index',
+        'beneficiary_name': 'Sarah Ahmed',
+        'beneficiary_phone_number': '+971501234567',
+        'amount_fils': 5000,
+        'fee_fils': 300,
+        'total_fils': 5300,
+        'created_at': createdAt.toIso8601String(),
+        'status': 'successful',
+      };
+    });
+    final dio = Dio();
+    MockApi(dio, initialTransactions: fixture);
+    final apiClient = ApiClient(dio);
+
+    final firstPage = await apiClient.get<Map<String, dynamic>>(
+      '/wallet/transactions',
+      queryParameters: {'page': 1, 'limit': 2},
+    );
+    final secondPage = await apiClient.get<Map<String, dynamic>>(
+      '/wallet/transactions',
+      queryParameters: {'page': 2, 'limit': 2},
+    );
+
+    expect(firstPage.data?['current_page'], 1);
+    expect(firstPage.data?['has_more'], isTrue);
+    expect((firstPage.data?['items'] as List).first['id'], 'transaction-0');
+    expect((firstPage.data?['items'] as List), hasLength(2));
+    expect(secondPage.data?['current_page'], 2);
+    expect(secondPage.data?['has_more'], isTrue);
+    expect((secondPage.data?['items'] as List).first['id'], 'transaction-2');
+  });
 
   test('unverified fixture exposes the AED 500 beneficiary limit', () async {
     final dio = Dio();
@@ -133,10 +170,11 @@ void main() {
       );
       expect((beneficiaries.data!.first as Map)['monthly_usage_fils'], 0);
 
-      final history = await apiClient.get<List<dynamic>>(
+      final history = await apiClient.get<Map<String, dynamic>>(
         '/wallet/transactions',
+        queryParameters: {'page': 1, 'limit': 20},
       );
-      expect(history.data, hasLength(3));
+      expect(history.data?['items'], hasLength(3));
     }
   });
 
@@ -181,11 +219,14 @@ void main() {
     final balance = await apiClient.get<Map<String, dynamic>>(
       '/wallet/balance',
     );
-    final history = await apiClient.get<List<dynamic>>('/wallet/transactions');
+    final history = await apiClient.get<Map<String, dynamic>>(
+      '/wallet/transactions',
+      queryParameters: {'page': 1, 'limit': 20},
+    );
 
     expect(result.data?['status'], 'pending');
     expect(balance.data?['balance_fils'], 250000);
-    expect((history.data!.first as Map)['status'], 'pending');
+    expect((history.data!['items'] as List).first['status'], 'pending');
   });
 
   test(

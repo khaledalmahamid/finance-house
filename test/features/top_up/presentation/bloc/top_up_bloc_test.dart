@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
+import 'package:finance_house/core/network/connectivity_service.dart';
 import 'package:finance_house/core/error/failures.dart';
 import 'package:finance_house/features/beneficiaries/domain/entities/beneficiary.dart';
 import 'package:finance_house/features/top_up/domain/entities/top_up_option.dart';
@@ -11,6 +14,14 @@ import 'package:finance_house/features/top_up/domain/usecases/perform_top_up.dar
 import 'package:finance_house/features/top_up/presentation/bloc/top_up_bloc.dart';
 import 'package:finance_house/features/top_up/presentation/bloc/top_up_event.dart';
 import 'package:finance_house/features/top_up/presentation/bloc/top_up_state.dart';
+import 'package:finance_house/features/beneficiaries/domain/repositories/beneficiary_repository.dart';
+import 'package:finance_house/features/beneficiaries/domain/usecases/get_beneficiaries.dart';
+import 'package:finance_house/features/wallet/domain/entities/monthly_limit.dart';
+import 'package:finance_house/features/wallet/domain/entities/transaction.dart';
+import 'package:finance_house/features/wallet/domain/entities/wallet_balance.dart';
+import 'package:finance_house/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:finance_house/features/wallet/domain/usecases/get_monthly_limits.dart';
+import 'package:finance_house/features/wallet/domain/usecases/get_wallet_balance.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Repository implements TopUpRepository {
@@ -37,10 +48,89 @@ class _Repository implements TopUpRepository {
   }
 }
 
-TopUpBloc _createBloc(_Repository repository) => TopUpBloc(
-  getTopUpOptions: GetTopUpOptions(repository),
-  performTopUp: PerformTopUp(repository),
-);
+class _WalletRepository implements WalletRepository {
+  WalletBalance balance = const WalletBalance(
+    balanceFils: 250000,
+    currency: 'AED',
+    isVerified: true,
+    monthlyUsageFils: 5000,
+    monthlyLimitFils: 300000,
+  );
+  MonthlyLimit limits = const MonthlyLimit(
+    totalLimitFils: 300000,
+    usedFils: 5000,
+    perBeneficiaryLimitFils: 100000,
+    currency: 'AED',
+  );
+
+  @override
+  Future<Either<Failure, WalletBalance>> getWalletBalance() async {
+    return Right(balance);
+  }
+
+  @override
+  Future<Either<Failure, MonthlyLimit>> getMonthlyLimits() async {
+    return Right(limits);
+  }
+
+  @override
+  Future<Either<Failure, PaginatedResult<Transaction>>> getTransactionHistory({
+    required int page,
+    required int limit,
+  }) async {
+    return const Right(
+      PaginatedResult(items: [], currentPage: 1, hasMore: false),
+    );
+  }
+}
+
+class _ConnectivityService extends ConnectivityService {
+  final bool online;
+
+  _ConnectivityService(this.online) : super(Connectivity());
+
+  @override
+  Future<bool> get isOnline async => online;
+}
+
+class _BeneficiaryRepository implements BeneficiaryRepository {
+  List<Beneficiary> beneficiaries = const [beneficiary];
+
+  @override
+  Future<Either<Failure, List<Beneficiary>>> getBeneficiaries() async {
+    return Right(beneficiaries);
+  }
+
+  @override
+  Future<Either<Failure, Beneficiary>> addBeneficiary(
+    Beneficiary beneficiary,
+  ) async {
+    return Right(beneficiary);
+  }
+
+  @override
+  Future<Either<Failure, void>> removeBeneficiary(String beneficiaryId) async {
+    return const Right(null);
+  }
+}
+
+TopUpBloc _createBloc(
+  _Repository repository, {
+  bool online = true,
+  _WalletRepository? walletRepository,
+  _BeneficiaryRepository? beneficiaryRepository,
+}) {
+  final walletData = walletRepository ?? _WalletRepository();
+  final beneficiaryData = beneficiaryRepository ?? _BeneficiaryRepository();
+  return TopUpBloc(
+    getTopUpOptions: GetTopUpOptions(repository),
+    performTopUp: PerformTopUp(repository),
+    connectivityService: _ConnectivityService(online),
+    getWalletBalance: GetWalletBalance(walletData),
+    getMonthlyLimits: GetMonthlyLimits(walletData),
+    getBeneficiaries: GetBeneficiaries(beneficiaryData),
+  );
+}
 
 const beneficiary = Beneficiary(
   id: 'beneficiary-1',
@@ -108,5 +198,78 @@ void main() {
       (state) => state.submissionStatus == TopUpSubmissionStatus.success,
     );
     expect(completed.result?.totalAmountFils, 5300);
+  });
+
+  test('prevents top-up submission while offline', () async {
+    final repository = _Repository();
+    final bloc = _createBloc(repository, online: false);
+    addTearDown(bloc.close);
+
+    bloc.add(const SelectBeneficiaryEvent(beneficiary));
+    bloc.add(const SelectTopUpAmountEvent(option));
+    await bloc.stream.firstWhere((state) => state.selectedOption == option);
+    bloc.add(const SubmitTopUpEvent());
+
+    final failed = await bloc.stream.firstWhere(
+      (state) => state.submissionStatus == TopUpSubmissionStatus.failure,
+    );
+    expect(failed.failure, isA<NetworkFailure>());
+    expect(repository.topUpCalls, 0);
+  });
+
+  test('rejects cached wallet data before financial mutation', () async {
+    final repository = _Repository();
+    final walletRepository = _WalletRepository()
+      ..balance = const WalletBalance(
+        balanceFils: 250000,
+        currency: 'AED',
+        isVerified: true,
+        monthlyUsageFils: 5000,
+        monthlyLimitFils: 300000,
+        isFromCache: true,
+      );
+    final bloc = _createBloc(repository, walletRepository: walletRepository);
+    addTearDown(bloc.close);
+
+    bloc.add(const SelectBeneficiaryEvent(beneficiary));
+    bloc.add(const SelectTopUpAmountEvent(option));
+    await bloc.stream.firstWhere((state) => state.selectedOption == option);
+    bloc.add(const SubmitTopUpEvent());
+
+    final failed = await bloc.stream.firstWhere(
+      (state) => state.submissionStatus == TopUpSubmissionStatus.failure,
+    );
+    expect(failed.failure, isA<NetworkFailure>());
+    expect(repository.topUpCalls, 0);
+  });
+
+  test('rejects an amount outside the current financial limits', () async {
+    final repository = _Repository();
+    const nearLimitBeneficiary = Beneficiary(
+      id: 'beneficiary-1',
+      name: 'Sarah',
+      phoneNumber: '+971501234567',
+      monthlyUsageFils: 99000,
+    );
+    final beneficiaryRepository = _BeneficiaryRepository()
+      ..beneficiaries = const [nearLimitBeneficiary];
+    final guardedBloc = _createBloc(
+      repository,
+      beneficiaryRepository: beneficiaryRepository,
+    );
+    addTearDown(guardedBloc.close);
+
+    guardedBloc.add(const SelectBeneficiaryEvent(nearLimitBeneficiary));
+    guardedBloc.add(const SelectTopUpAmountEvent(option));
+    await guardedBloc.stream.firstWhere(
+      (state) => state.selectedOption == option,
+    );
+    guardedBloc.add(const SubmitTopUpEvent());
+
+    final failed = await guardedBloc.stream.firstWhere(
+      (state) => state.submissionStatus == TopUpSubmissionStatus.failure,
+    );
+    expect(failed.failure, isA<ValidationFailure>());
+    expect(repository.topUpCalls, 0);
   });
 }

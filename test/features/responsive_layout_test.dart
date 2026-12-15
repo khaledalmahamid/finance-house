@@ -2,6 +2,7 @@ import 'package:finance_house/core/theme/app_theme.dart';
 import 'package:finance_house/features/top_up/domain/entities/transaction_result.dart';
 import 'package:finance_house/features/top_up/presentation/widgets/transaction_result_view.dart';
 import 'package:finance_house/features/landing/presentation/widgets/custom_bottom_nav_bar_widget.dart';
+import 'package:finance_house/features/landing/presentation/cubit/landing_tab.dart';
 import 'package:finance_house/features/wallet/presentation/widgets/wallet_quick_actions_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -91,7 +92,7 @@ void main() {
         home: Scaffold(
           body: const SizedBox.expand(),
           bottomNavigationBar: CustomBottomNavBarWidget(
-            selectedIndex: 0,
+            selectedTab: LandingTab.home,
             onDestinationSelected: _noop,
           ),
         ),
@@ -106,4 +107,4 @@ void main() {
   });
 }
 
-void _noop(int _) {}
+void _noop(LandingTab _) {}

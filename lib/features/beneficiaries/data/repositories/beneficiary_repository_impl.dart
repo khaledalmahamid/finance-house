@@ -24,12 +24,12 @@ class BeneficiaryRepositoryImpl extends BaseRepository
       () async {
         final models = await remoteDataSource.getBeneficiaries();
         await cacheSafely(() => localDataSource.cacheBeneficiaries(models));
-        return models.map((model) => _toEntity(model)).toList();
+        return models.map((model) => model.toEntity()).toList();
       },
       onCache: () async {
         final models = await localDataSource.getCachedBeneficiaries();
         return models
-            .map((model) => _toEntity(model, isFromCache: true))
+            .map((model) => model.toEntity(isFromCache: true))
             .toList();
       },
     );
@@ -59,7 +59,7 @@ class BeneficiaryRepositoryImpl extends BaseRepository
           model,
         ]);
       });
-      return _toEntity(model);
+      return model.toEntity();
     });
   }
 
@@ -71,9 +71,5 @@ class BeneficiaryRepositoryImpl extends BaseRepository
         () => localDataSource.removeCachedBeneficiary(beneficiaryId),
       );
     });
-  }
-
-  Beneficiary _toEntity(BeneficiaryModel model, {bool isFromCache = false}) {
-    return model.toEntity(isFromCache: isFromCache);
   }
 }

@@ -1,4 +1,5 @@
 import 'package:finance_house/features/beneficiaries/domain/entities/beneficiary.dart';
+import 'package:finance_house/features/top_up/domain/entities/top_up_option.dart';
 import 'package:finance_house/features/top_up/domain/top_up_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,5 +112,23 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('builds a quote without duplicating financial calculations in UI', () {
+    final quote = TopUpRules.quoteFor(
+      option: const TopUpOption(
+        id: 'top-up-5000',
+        label: 'AED 50',
+        amountFils: 5000,
+      ),
+      walletBalanceFils: 100000,
+      beneficiary: verifiedBeneficiary,
+      overallUsedFils: 0,
+    );
+
+    expect(quote?.feeFils, TopUpRules.feeFils);
+    expect(quote?.totalFils, 5300);
+    expect(quote?.remainingWalletBalanceFils, 94700);
+    expect(quote?.isValid, isTrue);
   });
 }

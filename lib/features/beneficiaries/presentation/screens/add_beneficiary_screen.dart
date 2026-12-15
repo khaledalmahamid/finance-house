@@ -1,7 +1,6 @@
 import 'package:finance_house/core/constants/app_colors.dart';
-import 'package:finance_house/core/network/connectivity_cubit.dart';
-import 'package:finance_house/core/network/connectivity_state.dart';
 import 'package:finance_house/core/widgets/custom_bottom_notification_widget.dart';
+import 'package:finance_house/core/widgets/custom_connectivity_banner_widget.dart';
 import 'package:finance_house/features/beneficiaries/domain/beneficiary_rules.dart';
 import 'package:finance_house/core/widgets/custom_status_banner_widget.dart';
 import 'package:finance_house/core/utils/app_breakpoints.dart';
@@ -55,49 +54,27 @@ class _AddBeneficiaryScreenState extends State<AddBeneficiaryScreen> {
               );
             }
           },
-          child: BlocListener<ConnectivityCubit, ConnectivityState>(
-            listenWhen: (previous, current) =>
-                !previous.isOnline && current.isOnline,
-            listener: (context, state) {
-              context.read<BeneficiariesBloc>().add(
-                const RefreshBeneficiariesEvent(),
-              );
-            },
-            child: BlocBuilder<ConnectivityCubit, ConnectivityState>(
-              builder: (context, connectivityState) =>
-                  BlocBuilder<BeneficiariesBloc, BeneficiariesState>(
-                    buildWhen: (previous, current) =>
-                        previous.loadStatus != current.loadStatus ||
-                        previous.beneficiaries != current.beneficiaries ||
-                        previous.mutationStatus != current.mutationStatus ||
-                        previous.mutationFailure != current.mutationFailure,
-                    builder: (context, state) => _buildContent(
-                      context,
-                      state,
-                      isOffline: !connectivityState.isOnline,
-                    ),
-                  ),
-            ),
+          child: BlocBuilder<BeneficiariesBloc, BeneficiariesState>(
+            buildWhen: (previous, current) =>
+                previous.loadStatus != current.loadStatus ||
+                previous.beneficiaries != current.beneficiaries ||
+                previous.mutationStatus != current.mutationStatus ||
+                previous.mutationFailure != current.mutationFailure,
+            builder: (context, state) => _buildContent(context, state),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildContent(
-    BuildContext context,
-    BeneficiariesState state, {
-    required bool isOffline,
-  }) {
+  Widget _buildContent(BuildContext context, BeneficiariesState state) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPadding = AppBreakpoints.horizontalPadding(screenWidth);
-    final isLoading =
-        state.mutationStatus == BeneficiariesMutationStatus.loading;
+    final isLoading = state.isMutating;
     final isAtCapacity =
         state.beneficiaries.length >=
             BeneficiaryRules.maximumActiveBeneficiaries ||
-        state.loadStatus == BeneficiariesLoadStatus.loading ||
-        state.loadStatus == BeneficiariesLoadStatus.initial;
+        state.isLoading;
 
     return Center(
       child: ConstrainedBox(
@@ -139,12 +116,9 @@ class _AddBeneficiaryScreenState extends State<AddBeneficiaryScreen> {
               ],
             ),
             const SizedBox(height: 34),
-            if (isOffline)
-              const CustomStatusBannerWidget(
-                icon: Icons.cloud_off_outlined,
-                message:
-                    'You are offline. Beneficiary data may be out of date.',
-              ),
+            const CustomConnectivityBannerWidget(
+              message: 'You are offline. Beneficiary data may be out of date.',
+            ),
             if (isAtCapacity &&
                 state.loadStatus == BeneficiariesLoadStatus.success)
               const CustomStatusBannerWidget(

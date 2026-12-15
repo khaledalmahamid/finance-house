@@ -43,7 +43,7 @@ flutter analyze
 - Wallet balance, verification status, monthly usage, and reset date.
 - Beneficiary list, add, remove, capacity handling, and UAE phone validation.
 - Top-up amount selection, fee calculation, validation, and result states.
-- Transaction history with date grouping and status filters.
+- Paginated transaction history with month grouping and successful, failed, and pending statuses.
 - Shared landing navigation across Home, Beneficiaries, and History.
 - Loading, empty, error, cached-data, offline, pending, and refresh states.
 
@@ -57,7 +57,9 @@ lib/
 │   ├── base/       # Shared data-source, repository, and use-case contracts
 │   ├── config/     # Compile-time environment configuration
 │   ├── di/         # Central GetIt registrations by responsibility/feature
+│   ├── enums/      # Shared presentation state enums
 │   ├── error/      # Exceptions and failures
+│   ├── models/     # Shared models, including paginated API results
 │   ├── network/    # Dio, API client, connectivity, and mock adapter
 │   ├── storage/    # SharedPreferences wrapper
 │   ├── theme/      # Central light theme
@@ -76,6 +78,7 @@ env/example.json    # Tracked development/test configuration
 ```
 
 Each feature is split into data, domain, and presentation layers. BLoCs/Cubits receive use cases through constructor injection, and dependencies are registered centrally with GetIt.
+Feature-specific presentation components live under each feature's `presentation/widgets/` directory.
 
 ## Main technologies
 
@@ -128,6 +131,8 @@ No credentials or API keys are required. A production backend URL is intentional
 When enabled, `MockApi` attaches to the existing Dio instance and provides a small delayed HTTP API for health, wallet, beneficiary, top-up-option, and top-up operations. Its mutable state is the source of truth for the demonstration flow, including successful, failed, and pending outcomes.
 
 Successful top-ups deduct amount plus fee from the wallet, increase beneficiary and overall usage by the top-up amount, and add a transaction. Failed and pending outcomes do not confirm a wallet deduction; pending outcomes remain visible in history.
+
+Transaction history requests use `page` and `limit` query parameters with a default page size of 20. Pages are ordered newest first, merged by transaction ID, and rendered lazily. Pagination failures preserve already loaded transactions.
 
 Read operations fetch remote data first and may fall back to locally cached snapshots for network and timeout failures. Cached financial data is never treated as an authoritative balance for mutations. Add, remove, and top-up operations require a live connection. Connectivity changes update the offline UI without restarting the application, and data refreshes when connectivity returns.
 

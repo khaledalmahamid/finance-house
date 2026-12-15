@@ -1,5 +1,11 @@
 import 'package:finance_house/core/di/get_it_instance.dart';
 import 'package:finance_house/core/network/connectivity_cubit.dart';
+import 'package:finance_house/core/widgets/connectivity_listener.dart';
+import 'package:finance_house/features/beneficiaries/presentation/bloc/beneficiaries_bloc.dart';
+import 'package:finance_house/features/beneficiaries/presentation/bloc/beneficiaries_event.dart';
+import 'package:finance_house/features/landing/presentation/cubit/landing_cubit.dart';
+import 'package:finance_house/features/wallet/presentation/bloc/wallet_bloc.dart';
+import 'package:finance_house/features/wallet/presentation/bloc/wallet_event.dart';
 import 'package:go_router/go_router.dart';
 import 'package:finance_house/core/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,13 +19,33 @@ class FinanceHouseApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<ConnectivityCubit>(
-      create: (_) => getIt<ConnectivityCubit>(),
-      child: MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        title: 'Finance House',
-        routerConfig: router,
-        theme: AppTheme.light,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ConnectivityCubit>(
+          create: (_) => getIt<ConnectivityCubit>(),
+        ),
+        BlocProvider<LandingCubit>(create: (_) => getIt<LandingCubit>()),
+        BlocProvider<WalletBloc>(create: (_) => getIt<WalletBloc>()),
+        BlocProvider<BeneficiariesBloc>(
+          create: (_) => getIt<BeneficiariesBloc>(),
+        ),
+      ],
+      child: ConnectivityListener(
+        onReconnected: (context) {
+          context.read<WalletBloc>().add(const RefreshWalletEvent());
+          context.read<WalletBloc>().add(
+            const RefreshTransactionHistoryEvent(),
+          );
+          context.read<BeneficiariesBloc>().add(
+            const RefreshBeneficiariesEvent(),
+          );
+        },
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          title: 'Finance House',
+          routerConfig: router,
+          theme: AppTheme.light,
+        ),
       ),
     );
   }

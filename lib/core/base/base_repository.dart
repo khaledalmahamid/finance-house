@@ -52,12 +52,6 @@ abstract class BaseRepository {
     if (error is ServerException) {
       return ServerFailure(error.message);
     }
-    if (error is NetworkException) {
-      return NetworkFailure(error.message);
-    }
-    if (error is TimeoutException) {
-      return TimeoutFailure(error.message);
-    }
     if (error is CacheException) {
       return CacheFailure(error.message);
     }

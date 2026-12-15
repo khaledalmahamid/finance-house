@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:finance_house/core/storage/local_storage.dart';
+import 'package:finance_house/core/storage/storage_keys.dart';
 import 'package:finance_house/features/beneficiaries/data/datasources/beneficiaries_local_datasource.dart';
 import 'package:finance_house/features/beneficiaries/data/models/beneficiary_model.dart';
 import 'package:finance_house/features/wallet/data/datasources/wallet_local_datasource.dart';
@@ -12,7 +13,7 @@ void main() {
 
   test('rejects and removes stale monthly limit cache', () async {
     SharedPreferences.setMockInitialValues({
-      'wallet_monthly_limits': jsonEncode({
+      StorageKeys.walletMonthlyLimits: jsonEncode({
         'total_limit_fils': 3000000,
         'used_fils': 5000,
         'per_beneficiary_limit_fils': 100000,
@@ -26,12 +27,12 @@ void main() {
       source.getCachedMonthlyLimits(),
       throwsA(isA<Exception>()),
     );
-    expect(preferences.getString('wallet_monthly_limits'), isNull);
+    expect(preferences.getString(StorageKeys.walletMonthlyLimits), isNull);
   });
 
   test('rejects and removes stale wallet balance limit cache', () async {
     SharedPreferences.setMockInitialValues({
-      'wallet_balance': jsonEncode({
+      StorageKeys.walletBalance: jsonEncode({
         'balance_fils': 250000,
         'currency': 'AED',
         'is_verified': true,
@@ -46,7 +47,7 @@ void main() {
       source.getCachedWalletBalance(),
       throwsA(isA<Exception>()),
     );
-    expect(preferences.getString('wallet_balance'), isNull);
+    expect(preferences.getString(StorageKeys.walletBalance), isNull);
   });
 
   test('preserves the beneficiary monthly limit in local cache', () async {

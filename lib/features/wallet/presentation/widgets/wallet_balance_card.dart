@@ -94,17 +94,21 @@ class _WalletBalanceCardState extends State<WalletBalanceCard> {
                   duration: const Duration(milliseconds: 200),
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
-                  child: Text(
-                    key: ValueKey(_isBalanceVisible),
-                    _isBalanceVisible
-                        ? balance.balanceFils.toCurrency(
-                            currency: balance.currency,
-                          )
-                        : '${balance.currency} ••••••',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: AppColors.surface,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w500,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      key: ValueKey(_isBalanceVisible),
+                      _isBalanceVisible
+                          ? balance.balanceFils.toCurrency(
+                              currency: balance.currency,
+                            )
+                          : '${balance.currency} ••••••',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: AppColors.surface,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w500,
+                          ),
                     ),
                   ),
                 ),

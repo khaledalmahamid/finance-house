@@ -1,5 +1,6 @@
 import 'package:finance_house/core/base/base_remote_data_source.dart';
 import 'package:finance_house/core/error/exceptions.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
 import 'package:finance_house/core/network/api_endpoints.dart';
 import 'package:finance_house/features/wallet/data/models/monthly_limit_model.dart';
 import 'package:finance_house/features/wallet/data/models/transaction_model.dart';
@@ -11,7 +12,10 @@ abstract class WalletRemoteDataSource {
 
   Future<MonthlyLimitModel> getMonthlyLimits();
 
-  Future<List<TransactionModel>> getTransactionHistory();
+  Future<PaginatedResult<TransactionModel>> getTransactionHistory({
+    int page = 1,
+    int limit = ApiEndpoints.defaultPageSize,
+  });
 }
 
 /// Executes wallet operations through the API.
@@ -66,10 +70,14 @@ class WalletRemoteDataSourceImpl extends BaseRemoteDataSource
   }
 
   @override
-  Future<List<TransactionModel>> getTransactionHistory() {
+  Future<PaginatedResult<TransactionModel>> getTransactionHistory({
+    int page = 1,
+    int limit = ApiEndpoints.defaultPageSize,
+  }) {
     return execute(() async {
-      final response = await apiClient.get<List<dynamic>>(
+      final response = await apiClient.get<Map<String, dynamic>>(
         ApiEndpoints.walletTransactions,
+        queryParameters: {'page': page, 'limit': limit},
       );
       final statusCode = response.statusCode;
       final Object? data = response.data;
@@ -81,15 +89,27 @@ class WalletRemoteDataSourceImpl extends BaseRemoteDataSource
       if (data == null) {
         throw const ServerException('Transaction history response was empty.');
       }
-      if (data is! List) {
-        throw const FormatException('Expected a transaction JSON list.');
+      if (data is! Map) {
+        throw const FormatException('Expected a paginated transaction object.');
       }
-      return data.map((item) {
+      final responseData = Map<String, dynamic>.from(data);
+      final items = responseData['items'];
+      final currentPage = responseData['current_page'];
+      final hasMore = responseData['has_more'];
+      if (items is! List || currentPage is! int || hasMore is! bool) {
+        throw const FormatException('Invalid transaction pagination data.');
+      }
+      final transactions = items.map((item) {
         if (item is! Map) {
           throw const FormatException('Expected JSON objects in transactions.');
         }
         return TransactionModel.fromJson(Map<String, dynamic>.from(item));
       }).toList();
+      return PaginatedResult<TransactionModel>(
+        items: transactions,
+        currentPage: currentPage,
+        hasMore: hasMore,
+      );
     });
   }
 }

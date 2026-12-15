@@ -4,6 +4,7 @@ import 'package:finance_house/core/network/api_client.dart';
 import 'package:finance_house/core/network/connectivity_service.dart';
 import 'package:finance_house/core/network/dio_client.dart';
 import 'package:finance_house/core/network/mock_api.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
 import 'package:finance_house/features/beneficiaries/data/datasources/beneficiaries_local_datasource.dart';
 import 'package:finance_house/features/beneficiaries/data/datasources/beneficiaries_remote_datasource.dart';
 import 'package:finance_house/features/beneficiaries/data/models/beneficiary_model.dart';
@@ -55,6 +56,18 @@ class _WalletCache implements WalletLocalDataSource {
       const [];
 
   @override
+  Future<PaginatedResult<TransactionModel>> getCachedTransactionHistoryPage({
+    required int page,
+    required int limit,
+  }) async {
+    return const PaginatedResult<TransactionModel>(
+      items: [],
+      currentPage: 1,
+      hasMore: false,
+    );
+  }
+
+  @override
   Future<void> cacheWalletBalance(WalletBalanceModel balance) async {}
 
   @override
@@ -63,6 +76,11 @@ class _WalletCache implements WalletLocalDataSource {
   @override
   Future<void> cacheTransactionHistory(
     List<TransactionModel> transactions,
+  ) async {}
+
+  @override
+  Future<void> cacheTransactionHistoryPage(
+    PaginatedResult<TransactionModel> page,
   ) async {}
 }
 

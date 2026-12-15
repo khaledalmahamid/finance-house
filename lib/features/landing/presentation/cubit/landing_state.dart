@@ -1,6 +1,12 @@
-/// Stores the selected landing navigation index.
-class LandingState {
-  final int selectedIndex;
+import 'package:equatable/equatable.dart';
+import 'package:finance_house/features/landing/presentation/cubit/landing_tab.dart';
 
-  const LandingState({this.selectedIndex = 0});
+/// Stores the selected landing navigation tab.
+class LandingState extends Equatable {
+  final LandingTab selectedTab;
+
+  const LandingState({this.selectedTab = LandingTab.home});
+
+  @override
+  List<Object> get props => [selectedTab];
 }

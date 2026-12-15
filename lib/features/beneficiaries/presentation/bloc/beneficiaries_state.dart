@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:finance_house/core/enums/content_phase.dart';
 import 'package:finance_house/core/error/failures.dart';
 import 'package:finance_house/features/beneficiaries/domain/entities/beneficiary.dart';
 
@@ -27,6 +28,24 @@ class BeneficiariesState extends Equatable {
     this.mutationSuccessMessage,
     this.dataFromCache = false,
   });
+
+  bool get hasBeneficiaries => beneficiaries.isNotEmpty;
+
+  bool get isLoading =>
+      !hasBeneficiaries &&
+      (loadStatus == BeneficiariesLoadStatus.initial ||
+          loadStatus == BeneficiariesLoadStatus.loading);
+
+  bool get isMutating => mutationStatus == BeneficiariesMutationStatus.loading;
+
+  ContentPhase get contentPhase {
+    if (isLoading) return ContentPhase.loading;
+    if (!hasBeneficiaries && loadStatus == BeneficiariesLoadStatus.failure) {
+      return ContentPhase.error;
+    }
+    if (!hasBeneficiaries) return ContentPhase.empty;
+    return ContentPhase.ready;
+  }
 
   BeneficiariesState copyWith({
     BeneficiariesLoadStatus? loadStatus,

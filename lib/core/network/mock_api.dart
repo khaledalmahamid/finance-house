@@ -33,17 +33,7 @@ class MockApi {
       'monthly_limit_fils': 100000,
     },
   ];
-
-  final List<Map<String, dynamic>> _beneficiaries;
-  final Map<String, int> _usageByPhone;
-  final MockUserType userType;
-  final MockTopUpOutcome topUpOutcome;
-  final DateTime Function() _clock;
-  static const _feeFils = 300;
-  static const _topUpAmountsFils = [500, 1000, 2000, 3000, 5000, 7500, 10000];
-  int _walletBalanceFils = 250000;
-  int _overallUsageFils = 5000;
-  final List<Map<String, dynamic>> _transactions = [
+  static const _initialTransactions = [
     {
       'id': 'FH-240918-8041',
       'beneficiary_name': 'Sarah Ahmed',
@@ -65,6 +55,17 @@ class MockApi {
       'status': 'failed',
     },
   ];
+
+  final List<Map<String, dynamic>> _beneficiaries;
+  final Map<String, int> _usageByPhone;
+  final MockUserType userType;
+  final MockTopUpOutcome topUpOutcome;
+  final DateTime Function() _clock;
+  final List<Map<String, dynamic>> _transactions;
+  static const _feeFils = 300;
+  static const _topUpAmountsFils = [500, 1000, 2000, 3000, 5000, 7500, 10000];
+  int _walletBalanceFils = 250000;
+  int _overallUsageFils = 5000;
   int _nextBeneficiaryId = 1;
   int _nextTransactionId = 9000;
   bool _topUpInProgress = false;
@@ -74,9 +75,13 @@ class MockApi {
     Dio dio, {
     this.userType = MockUserType.verified,
     this.topUpOutcome = MockTopUpOutcome.successful,
+    List<Map<String, dynamic>>? initialTransactions,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
        _beneficiaries = _initialBeneficiaries
+           .map(Map<String, dynamic>.from)
+           .toList(),
+       _transactions = (initialTransactions ?? _initialTransactions)
            .map(Map<String, dynamic>.from)
            .toList(),
        _usageByPhone = {'+971501234567': 5000, '+971559871234': 0} {
@@ -125,9 +130,36 @@ class MockApi {
     });
 
     adapter.onGet(ApiEndpoints.walletTransactions, (server) {
-      server.replyCallback(200, (_) {
+      server.replyCallback(200, (options) {
         _resetUsageIfNeeded();
-        return _transactions.map(Map<String, dynamic>.from).toList();
+        final page = _positiveInt(options.queryParameters['page'], fallback: 1);
+        final limit = _positiveInt(
+          options.queryParameters['limit'],
+          fallback: ApiEndpoints.defaultPageSize,
+        );
+        final sortedTransactions =
+            _transactions.map(Map<String, dynamic>.from).toList()..sort((
+              first,
+              second,
+            ) {
+              final firstDate = DateTime.parse(first['created_at'] as String);
+              final secondDate = DateTime.parse(second['created_at'] as String);
+              return secondDate.compareTo(firstDate);
+            });
+        final start = (page - 1) * limit;
+        final end = start >= sortedTransactions.length
+            ? start
+            : (start + limit < sortedTransactions.length
+                  ? start + limit
+                  : sortedTransactions.length);
+        final items = start >= sortedTransactions.length
+            ? <Map<String, dynamic>>[]
+            : sortedTransactions.sublist(start, end);
+        return <String, dynamic>{
+          'items': items,
+          'current_page': page,
+          'has_more': end < sortedTransactions.length,
+        };
       }, delay: _responseDelay);
     });
 
@@ -333,6 +365,11 @@ class MockApi {
   int get _perBeneficiaryLimitFils => userType == MockUserType.verified
       ? _verifiedPerBeneficiaryLimitFils
       : _unverifiedPerBeneficiaryLimitFils;
+
+  int _positiveInt(Object? value, {required int fallback}) {
+    final parsed = value is int ? value : int.tryParse('$value');
+    return parsed != null && parsed > 0 ? parsed : fallback;
+  }
 
   String _periodKey(DateTime dateTime) {
     final uaeDate = dateTime.toUtc().add(const Duration(hours: 4));

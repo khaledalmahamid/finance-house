@@ -42,11 +42,14 @@ void main() {
       );
       expect(sarah.monthlyUsageFils, 10000);
 
-      final transactions = await client.get<List<dynamic>>(
+      final transactions = await client.get<Map<String, dynamic>>(
         '/wallet/transactions',
+        queryParameters: {'page': 1, 'limit': 20},
       );
       final latest = TransactionModel.fromJson(
-        Map<String, dynamic>.from(transactions.data!.first as Map),
+        Map<String, dynamic>.from(
+          (transactions.data!['items'] as List).first as Map,
+        ),
       );
       expect(latest.amountFils, 5000);
       expect(latest.feeFils, 300);

@@ -8,7 +8,7 @@ class TopUpOptionCard extends StatelessWidget {
   final TopUpOption option;
   final bool selected;
   final bool enabled;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const TopUpOptionCard({
     super.key,

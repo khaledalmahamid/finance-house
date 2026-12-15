@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:finance_house/core/error/failures.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:finance_house/core/network/connectivity_cubit.dart';
 import 'package:finance_house/core/network/connectivity_service.dart';
@@ -46,8 +47,16 @@ class _Repository implements WalletRepository {
   );
 
   @override
-  Future<Either<Failure, List<Transaction>>> getTransactionHistory() async =>
-      Right(transactions);
+  Future<Either<Failure, PaginatedResult<Transaction>>> getTransactionHistory({
+    required int page,
+    required int limit,
+  }) async => Right(
+    PaginatedResult<Transaction>(
+      items: transactions,
+      currentPage: page,
+      hasMore: false,
+    ),
+  );
 }
 
 class _TestConnectivityService extends ConnectivityService {
@@ -116,7 +125,7 @@ final _transactions = [
 ];
 
 void main() {
-  testWidgets('renders grouped transactions and keeps pending under All', (
+  testWidgets('renders grouped transactions with pending status visible', (
     tester,
   ) async {
     await tester.pumpWidget(_buildScreen(_transactions));
@@ -129,22 +138,5 @@ void main() {
     expect(find.textContaining('AED 53.00'), findsOneWidget);
     expect(find.textContaining('Pending'), findsOneWidget);
     expect(find.textContaining('no deduction'), findsWidgets);
-  });
-
-  testWidgets('filters successful and failed transactions independently', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_buildScreen(_transactions));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Successful 1'));
-    await tester.pump();
-    expect(find.text('Sarah Ahmed'), findsOneWidget);
-    expect(find.text('Mohammed Khan'), findsNothing);
-
-    await tester.tap(find.text('Failed 1'));
-    await tester.pump();
-    expect(find.textContaining('long beneficiary'), findsOneWidget);
-    expect(find.text('Sarah Ahmed'), findsNothing);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:finance_house/core/error/exceptions.dart';
 import 'package:finance_house/core/storage/local_storage.dart';
+import 'package:finance_house/core/storage/storage_keys.dart';
 import 'package:finance_house/features/beneficiaries/data/models/beneficiary_model.dart';
 
 /// Defines local beneficiary snapshot access.
@@ -15,8 +16,6 @@ abstract class BeneficiariesLocalDataSource {
 
 /// Stores and retrieves beneficiary snapshots locally.
 class BeneficiariesLocalDataSourceImpl implements BeneficiariesLocalDataSource {
-  static const _cacheKey = 'beneficiaries';
-
   final LocalStorage _localStorage;
 
   const BeneficiariesLocalDataSourceImpl(this._localStorage);
@@ -24,7 +23,7 @@ class BeneficiariesLocalDataSourceImpl implements BeneficiariesLocalDataSource {
   @override
   Future<List<BeneficiaryModel>> getCachedBeneficiaries() async {
     try {
-      final value = _localStorage.getString(_cacheKey);
+      final value = _localStorage.getString(StorageKeys.beneficiaries);
       if (value == null || value.isEmpty) {
         throw const CacheException('Cached beneficiaries were not found.');
       }
@@ -50,7 +49,7 @@ class BeneficiariesLocalDataSourceImpl implements BeneficiariesLocalDataSource {
   @override
   Future<void> cacheBeneficiaries(List<BeneficiaryModel> beneficiaries) async {
     final saved = await _localStorage.setString(
-      _cacheKey,
+      StorageKeys.beneficiaries,
       jsonEncode(
         beneficiaries.map((beneficiary) => beneficiary.toJson()).toList(),
       ),

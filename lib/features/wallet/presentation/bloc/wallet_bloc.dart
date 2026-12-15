@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:finance_house/core/base/base_use_case.dart';
 import 'package:finance_house/core/error/failures.dart';
 import 'package:finance_house/features/wallet/domain/entities/monthly_limit.dart';
+import 'package:finance_house/features/wallet/domain/entities/transaction.dart';
 import 'package:finance_house/features/wallet/domain/entities/wallet_balance.dart';
 import 'package:finance_house/features/wallet/domain/usecases/get_monthly_limits.dart';
 import 'package:finance_house/features/wallet/domain/usecases/get_transaction_history.dart';
@@ -29,6 +30,9 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     );
     on<RefreshTransactionHistoryEvent>(
       (event, emit) => _loadTransactionHistory(emit),
+    );
+    on<LoadMoreTransactionHistoryEvent>(
+      (event, emit) => _loadMoreTransactionHistory(emit),
     );
   }
 
@@ -87,7 +91,8 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
   }
 
   Future<void> _loadTransactionHistory(Emitter<WalletState> emit) async {
-    if (state.transactionHistoryStatus == WalletLoadStatus.loading) {
+    if (state.transactionHistoryStatus == WalletLoadStatus.loading &&
+        !state.isLoadingMoreTransactions) {
       return;
     }
     final requestId = ++_transactionRequestId;
@@ -95,10 +100,14 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
       state.copyWith(
         transactionHistoryStatus: WalletLoadStatus.loading,
         transactionHistoryFailure: null,
+        transactionHistoryPaginationFailure: null,
+        isLoadingMoreTransactions: false,
       ),
     );
 
-    final result = await getTransactionHistory(const NoParams());
+    final result = await getTransactionHistory(
+      const GetTransactionHistoryParams(page: 1),
+    );
     if (requestId != _transactionRequestId) {
       return;
     }
@@ -115,14 +124,83 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
         emit(
           state.copyWith(
             transactionHistoryStatus: WalletLoadStatus.success,
-            transactions: transactions,
-            transactionHistoryFromCache: transactions.any(
+            transactions: _mergeTransactions(const [], transactions.items),
+            transactionHistoryCurrentPage: transactions.currentPage,
+            transactionHistoryHasMore: transactions.hasMore,
+            isLoadingMoreTransactions: false,
+            transactionHistoryFromCache: transactions.items.any(
               (transaction) => transaction.isFromCache,
             ),
             transactionHistoryFailure: null,
+            transactionHistoryPaginationFailure: null,
           ),
         );
       },
     );
+  }
+
+  Future<void> _loadMoreTransactionHistory(Emitter<WalletState> emit) async {
+    if (!state.canLoadMoreTransactions) {
+      return;
+    }
+
+    final requestId = ++_transactionRequestId;
+    final nextPage = state.transactionHistoryCurrentPage + 1;
+    emit(
+      state.copyWith(
+        isLoadingMoreTransactions: true,
+        transactionHistoryPaginationFailure: null,
+      ),
+    );
+
+    final result = await getTransactionHistory(
+      GetTransactionHistoryParams(page: nextPage),
+    );
+    if (requestId != _transactionRequestId) {
+      return;
+    }
+
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          isLoadingMoreTransactions: false,
+          transactionHistoryPaginationFailure: failure,
+        ),
+      ),
+      (page) {
+        final transactions = _mergeTransactions(state.transactions, page.items);
+        emit(
+          state.copyWith(
+            transactionHistoryStatus: WalletLoadStatus.success,
+            transactions: transactions,
+            transactionHistoryCurrentPage: page.currentPage,
+            transactionHistoryHasMore: page.hasMore,
+            isLoadingMoreTransactions: false,
+            transactionHistoryFromCache: transactions.any(
+              (transaction) => transaction.isFromCache,
+            ),
+            transactionHistoryPaginationFailure: null,
+          ),
+        );
+      },
+    );
+  }
+
+  List<Transaction> _mergeTransactions(
+    List<Transaction> existing,
+    List<Transaction> incoming,
+  ) {
+    final byId = <String, Transaction>{
+      for (final transaction in existing) transaction.id: transaction,
+    };
+    for (final transaction in incoming) {
+      byId[transaction.id] = transaction;
+    }
+    return _sortTransactions(byId.values.toList());
+  }
+
+  List<Transaction> _sortTransactions(List<Transaction> transactions) {
+    return transactions
+      ..sort((first, second) => second.createdAt.compareTo(first.createdAt));
   }
 }

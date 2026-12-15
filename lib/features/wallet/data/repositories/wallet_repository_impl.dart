@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:finance_house/core/base/base_repository.dart';
 import 'package:finance_house/core/error/failures.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
 import 'package:finance_house/features/wallet/data/datasources/wallet_local_datasource.dart';
 import 'package:finance_house/features/wallet/data/datasources/wallet_remote_datasource.dart';
 import 'package:finance_house/features/wallet/domain/entities/monthly_limit.dart';
@@ -49,20 +50,35 @@ class WalletRepositoryImpl extends BaseRepository implements WalletRepository {
   }
 
   @override
-  Future<Either<Failure, List<Transaction>>> getTransactionHistory() {
+  Future<Either<Failure, PaginatedResult<Transaction>>> getTransactionHistory({
+    required int page,
+    required int limit,
+  }) {
     return execute(
       () async {
-        final models = await remoteDataSource.getTransactionHistory();
-        await cacheSafely(
-          () => localDataSource.cacheTransactionHistory(models),
+        final remotePage = await remoteDataSource.getTransactionHistory(
+          page: page,
+          limit: limit,
         );
-        return models.map((model) => model.toEntity()).toList();
+        await cacheSafely(
+          () => localDataSource.cacheTransactionHistoryPage(remotePage),
+        );
+        return PaginatedResult<Transaction>(
+          items: remotePage.items.map((model) => model.toEntity()).toList(),
+          currentPage: remotePage.currentPage,
+          hasMore: remotePage.hasMore,
+        );
       },
       onCache: () async {
-        final models = await localDataSource.getCachedTransactionHistory();
-        return models
-            .map((model) => model.toEntity(isFromCache: true))
-            .toList();
+        final cachedPage = await localDataSource
+            .getCachedTransactionHistoryPage(page: page, limit: limit);
+        return PaginatedResult<Transaction>(
+          items: cachedPage.items
+              .map((model) => model.toEntity(isFromCache: true))
+              .toList(),
+          currentPage: cachedPage.currentPage,
+          hasMore: cachedPage.hasMore,
+        );
       },
     );
   }

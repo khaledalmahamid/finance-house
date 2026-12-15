@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 class TopUpAmountForm extends StatelessWidget {
   final List<TopUpOption> options;
   final TopUpOption? selectedOption;
-  final bool Function(TopUpOption option) isEnabled;
-  final ValueChanged<TopUpOption> onSelected;
+  final bool Function(TopUpOption option)? isEnabled;
+  final ValueChanged<TopUpOption>? onSelected;
 
   const TopUpAmountForm({
     super.key,
@@ -59,8 +59,8 @@ class TopUpAmountForm extends StatelessWidget {
                 return TopUpOptionCard(
                   option: option,
                   selected: selectedOption == option,
-                  enabled: isEnabled(option),
-                  onTap: () => onSelected(option),
+                  enabled: isEnabled?.call(option) ?? true,
+                  onTap: onSelected == null ? null : () => onSelected!(option),
                 );
               },
             );

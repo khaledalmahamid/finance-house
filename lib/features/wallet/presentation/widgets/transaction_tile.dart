@@ -23,20 +23,6 @@ class TransactionTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: transaction.status.backgroundColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              transaction.status.icon,
-              color: transaction.status.color,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

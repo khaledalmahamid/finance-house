@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:finance_house/core/error/exceptions.dart';
+import 'package:finance_house/core/models/paginated_result.dart';
 import 'package:finance_house/core/storage/local_storage.dart';
+import 'package:finance_house/core/storage/storage_keys.dart';
 import 'package:finance_house/features/wallet/data/models/monthly_limit_model.dart';
 import 'package:finance_house/features/wallet/data/models/transaction_model.dart';
 import 'package:finance_house/features/wallet/data/models/wallet_balance_model.dart';
@@ -14,11 +16,20 @@ abstract class WalletLocalDataSource {
 
   Future<List<TransactionModel>> getCachedTransactionHistory();
 
+  Future<PaginatedResult<TransactionModel>> getCachedTransactionHistoryPage({
+    required int page,
+    required int limit,
+  });
+
   Future<void> cacheWalletBalance(WalletBalanceModel balance);
 
   Future<void> cacheMonthlyLimits(MonthlyLimitModel limits);
 
   Future<void> cacheTransactionHistory(List<TransactionModel> transactions);
+
+  Future<void> cacheTransactionHistoryPage(
+    PaginatedResult<TransactionModel> page,
+  );
 }
 
 /// Stores and retrieves wallet snapshots locally.
@@ -35,10 +46,10 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
   Future<WalletBalanceModel> getCachedWalletBalance() async {
     try {
       final balance = WalletBalanceModel.fromJson(
-        _readJsonMap('wallet_balance'),
+        _readJsonMap(StorageKeys.walletBalance),
       );
       if (balance.monthlyLimitFils != _overallMonthlyLimitFils) {
-        await _localStorage.remove('wallet_balance');
+        await _localStorage.remove(StorageKeys.walletBalance);
         throw const CacheException('Cached wallet limits are outdated.');
       }
       return balance;
@@ -51,7 +62,7 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
   Future<MonthlyLimitModel> getCachedMonthlyLimits() async {
     try {
       final limits = MonthlyLimitModel.fromJson(
-        _readJsonMap('wallet_monthly_limits'),
+        _readJsonMap(StorageKeys.walletMonthlyLimits),
       );
       final validPerBeneficiaryLimits = {
         _verifiedPerBeneficiaryLimitFils,
@@ -59,7 +70,7 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
       };
       if (limits.totalLimitFils != _overallMonthlyLimitFils ||
           !validPerBeneficiaryLimits.contains(limits.perBeneficiaryLimitFils)) {
-        await _localStorage.remove('wallet_monthly_limits');
+        await _localStorage.remove(StorageKeys.walletMonthlyLimits);
         throw const CacheException('Cached monthly limits are outdated.');
       }
       return limits;
@@ -71,7 +82,7 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
   @override
   Future<List<TransactionModel>> getCachedTransactionHistory() async {
     try {
-      final decoded = _decode('wallet_transactions');
+      final decoded = _decode(StorageKeys.walletTransactions);
       if (decoded is! List) {
         throw const CacheException('Cached transaction history is invalid.');
       }
@@ -87,21 +98,62 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
   }
 
   @override
+  Future<PaginatedResult<TransactionModel>> getCachedTransactionHistoryPage({
+    required int page,
+    required int limit,
+  }) async {
+    final transactions = _sortTransactions(await getCachedTransactionHistory());
+    final start = (page - 1) * limit;
+    final end = start >= transactions.length
+        ? start
+        : (start + limit < transactions.length
+              ? start + limit
+              : transactions.length);
+    return PaginatedResult<TransactionModel>(
+      items: start >= transactions.length
+          ? const []
+          : transactions.sublist(start, end),
+      currentPage: page,
+      hasMore: end < transactions.length,
+    );
+  }
+
+  @override
   Future<void> cacheWalletBalance(WalletBalanceModel balance) {
-    return _writeJson('wallet_balance', balance.toJson());
+    return _writeJson(StorageKeys.walletBalance, balance.toJson());
   }
 
   @override
   Future<void> cacheMonthlyLimits(MonthlyLimitModel limits) {
-    return _writeJson('wallet_monthly_limits', limits.toJson());
+    return _writeJson(StorageKeys.walletMonthlyLimits, limits.toJson());
   }
 
   @override
   Future<void> cacheTransactionHistory(List<TransactionModel> transactions) {
     return _writeJson(
-      'wallet_transactions',
+      StorageKeys.walletTransactions,
       transactions.map((transaction) => transaction.toJson()).toList(),
     );
+  }
+
+  @override
+  Future<void> cacheTransactionHistoryPage(
+    PaginatedResult<TransactionModel> page,
+  ) async {
+    List<TransactionModel> cached;
+    try {
+      cached = await getCachedTransactionHistory();
+    } catch (_) {
+      cached = const [];
+    }
+
+    final byId = <String, TransactionModel>{
+      for (final transaction in cached) transaction.id: transaction,
+    };
+    for (final transaction in page.items) {
+      byId[transaction.id] = transaction;
+    }
+    await cacheTransactionHistory(_sortTransactions(byId.values.toList()));
   }
 
   Map<String, dynamic> _readJsonMap(String key) {
@@ -132,5 +184,12 @@ class WalletLocalDataSourceImpl implements WalletLocalDataSource {
       return error;
     }
     return CacheException('Cached $dataName is invalid.');
+  }
+
+  List<TransactionModel> _sortTransactions(
+    List<TransactionModel> transactions,
+  ) {
+    return transactions
+      ..sort((first, second) => second.createdAt.compareTo(first.createdAt));
   }
 }
