@@ -1,30 +1,59 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:finance_house/app.dart';
+import 'package:finance_house/core/di/dependency_injection.dart';
+import 'package:finance_house/core/di/get_it_instance.dart';
+import 'package:finance_house/core/network/connectivity_service.dart';
+import 'package:finance_house/core/router/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:finance_house/main.dart';
+class _OnlineConnectivityService extends ConnectivityService {
+  _OnlineConnectivityService() : super(Connectivity());
+
+  @override
+  Future<List<ConnectivityResult>> checkConnectivity() async {
+    return const [ConnectivityResult.wifi];
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await DependencyInjection().init(
+      connectivityService: _OnlineConnectivityService(),
+    );
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  tearDown(() async {
+    await getIt.reset();
+  });
+
+  testWidgets('application starts and switches landing tabs', (
+    WidgetTester tester,
+  ) async {
+    final router = createAppRouter();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(FinanceHouseApp(router: router));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Beneficiaries'), findsOneWidget);
+    expect(find.text('History'), findsAtLeastNWidgets(1));
+
+    final initialNavigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(initialNavigationBar.selectedIndex, 0);
+
+    await tester.tap(find.byIcon(Icons.history_outlined));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    final updatedNavigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(updatedNavigationBar.selectedIndex, 2);
   });
 }

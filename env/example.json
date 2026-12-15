@@ -1,0 +1,5 @@
+{
+  "ENVIRONMENT": "development",
+  "API_BASE_URL": "https://mock.financehouse.local",
+  "ENABLE_MOCK_API": true
+}

@@ -33,6 +33,10 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Local Flutter dart-define configuration
+/env/development.json
+/env/production.json
+
 # Symbolication related
 app.*.symbols
 
