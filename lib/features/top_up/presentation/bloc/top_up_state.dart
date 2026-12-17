@@ -15,6 +15,7 @@ class TopUpState extends Equatable {
   final List<TopUpOption> options;
   final Beneficiary? selectedBeneficiary;
   final TopUpOption? selectedOption;
+  final int? amountFils;
   final TransactionResult? result;
   final Failure? failure;
 
@@ -24,6 +25,7 @@ class TopUpState extends Equatable {
     this.options = const [],
     this.selectedBeneficiary,
     this.selectedOption,
+    this.amountFils,
     this.result,
     this.failure,
   });
@@ -36,7 +38,10 @@ class TopUpState extends Equatable {
   bool get isProcessing => submissionStatus == TopUpSubmissionStatus.processing;
 
   bool get canSubmit =>
-      selectedBeneficiary != null && selectedOption != null && !isProcessing;
+      selectedBeneficiary != null &&
+      amountFils != null &&
+      amountFils! > 0 &&
+      !isProcessing;
 
   TopUpState copyWith({
     TopUpLoadStatus? optionsStatus,
@@ -44,6 +49,7 @@ class TopUpState extends Equatable {
     List<TopUpOption>? options,
     Object? selectedBeneficiary = _unset,
     Object? selectedOption = _unset,
+    Object? amountFils = _unset,
     Object? result = _unset,
     Object? failure = _unset,
   }) {
@@ -57,6 +63,9 @@ class TopUpState extends Equatable {
       selectedOption: identical(selectedOption, _unset)
           ? this.selectedOption
           : selectedOption as TopUpOption?,
+      amountFils: identical(amountFils, _unset)
+          ? this.amountFils
+          : amountFils as int?,
       result: identical(result, _unset)
           ? this.result
           : result as TransactionResult?,
@@ -73,6 +82,7 @@ class TopUpState extends Equatable {
     options,
     selectedBeneficiary,
     selectedOption,
+    amountFils,
     result,
     failure,
   ];

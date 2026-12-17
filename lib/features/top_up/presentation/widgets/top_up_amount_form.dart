@@ -1,7 +1,9 @@
 import 'package:finance_house/core/constants/app_colors.dart';
 import 'package:finance_house/core/utils/app_breakpoints.dart';
 import 'package:finance_house/features/top_up/domain/entities/top_up_option.dart';
+import 'package:finance_house/features/top_up/domain/top_up_rules.dart';
 import 'package:finance_house/features/top_up/presentation/widgets/top_up_option_card.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Renders the selectable top-up amount grid.
@@ -10,6 +12,8 @@ class TopUpAmountForm extends StatelessWidget {
   final TopUpOption? selectedOption;
   final bool Function(TopUpOption option)? isEnabled;
   final ValueChanged<TopUpOption>? onSelected;
+  final TextEditingController amountController;
+  final ValueChanged<String>? onCustomAmountChanged;
 
   const TopUpAmountForm({
     super.key,
@@ -17,6 +21,8 @@ class TopUpAmountForm extends StatelessWidget {
     required this.selectedOption,
     required this.isEnabled,
     required this.onSelected,
+    required this.amountController,
+    required this.onCustomAmountChanged,
   });
 
   @override
@@ -72,6 +78,33 @@ class TopUpAmountForm extends StatelessWidget {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: AppColors.muted),
         ),
+        const SizedBox(height: 12),
+        Text(
+          'Or enter a custom amount',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: amountController,
+          enabled: onCustomAmountChanged != null,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(3),
+          ],
+          onChanged: onCustomAmountChanged,
+          decoration: const InputDecoration(hintText: '5–100 AED'),
+        ),
+        if (amountController.text.isNotEmpty &&
+            TopUpRules.parseAmountToFils(amountController.text) == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Enter a whole AED amount between 5 and 100.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.danger),
+            ),
+          ),
       ],
     );
   }

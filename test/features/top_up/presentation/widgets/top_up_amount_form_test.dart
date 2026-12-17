@@ -20,6 +20,8 @@ void main() {
     tester,
   ) async {
     TopUpOption? selected;
+    final amountController = TextEditingController();
+    addTearDown(amountController.dispose);
 
     for (final width in [320.0, 375.0, 390.0, 430.0]) {
       await tester.binding.setSurfaceSize(Size(width, 844));
@@ -35,6 +37,8 @@ void main() {
                   selectedOption: selected,
                   isEnabled: (_) => true,
                   onSelected: (option) => setState(() => selected = option),
+                  amountController: amountController,
+                  onCustomAmountChanged: (_) {},
                 ),
               ),
             ),
@@ -58,5 +62,36 @@ void main() {
     }
 
     addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
+
+  testWidgets('reports a custom amount without selecting a predefined option', (
+    tester,
+  ) async {
+    final amountController = TextEditingController();
+    addTearDown(amountController.dispose);
+    String? enteredAmount;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: TopUpAmountForm(
+            options: _options,
+            selectedOption: null,
+            isEnabled: (_) => true,
+            onSelected: (_) {},
+            amountController: amountController,
+            onCustomAmountChanged: (value) => enteredAmount = value,
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), '12');
+    await tester.pump();
+
+    expect(enteredAmount, '12');
+    expect(amountController.text, '12');
+    expect(find.text('Or enter a custom amount'), findsOneWidget);
   });
 }

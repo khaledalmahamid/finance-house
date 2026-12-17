@@ -2,17 +2,17 @@
 class TopUpRequestModel {
   final String beneficiaryId;
   final int amountFils;
-  final String optionId;
+  final String? optionId;
 
   const TopUpRequestModel({
     required this.beneficiaryId,
     required this.amountFils,
-    required this.optionId,
+    this.optionId,
   });
 
   Map<String, dynamic> toJson() => {
     'beneficiary_id': beneficiaryId,
     'amount_fils': amountFils,
-    'option_id': optionId,
+    if (optionId != null) 'option_id': optionId,
   };
 }

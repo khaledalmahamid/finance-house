@@ -75,4 +75,57 @@ void main() {
     final after = await client.get<Map<String, dynamic>>('/wallet/balance');
     expect(after.data?['balance_fils'], before.data?['balance_fils']);
   });
+
+  test('accepts a custom amount without an option id', () async {
+    final dio = Dio();
+    MockApi(dio);
+    final client = ApiClient(dio);
+
+    final result = await client.post<Map<String, dynamic>>(
+      '/top-up',
+      data: {'beneficiary_id': 'beneficiary-sarah', 'amount_fils': 1200},
+    );
+
+    expect(result.data?['status'], 'successful');
+    expect(result.data?['amount_fils'], 1200);
+    expect(result.data?['total_fils'], 1500);
+    final balance = await client.get<Map<String, dynamic>>('/wallet/balance');
+    expect(balance.data?['balance_fils'], 248500);
+  });
+
+  test('rejects an option id whose amount does not match', () async {
+    final dio = Dio();
+    MockApi(dio);
+    final client = ApiClient(dio);
+
+    final result = await client.post<Map<String, dynamic>>(
+      '/top-up',
+      data: {
+        'beneficiary_id': 'beneficiary-sarah',
+        'amount_fils': 1200,
+        'option_id': 'top-up-5000',
+      },
+    );
+
+    expect(result.data?['status'], 'failed');
+    final balance = await client.get<Map<String, dynamic>>('/wallet/balance');
+    expect(balance.data?['balance_fils'], 250000);
+  });
+
+  test('rejects custom amounts outside the whole AED 5 to 100 range', () async {
+    final dio = Dio();
+    MockApi(dio);
+    final client = ApiClient(dio);
+
+    for (final amountFils in [400, 10100, 1250]) {
+      final result = await client.post<Map<String, dynamic>>(
+        '/top-up',
+        data: {
+          'beneficiary_id': 'beneficiary-sarah',
+          'amount_fils': amountFils,
+        },
+      );
+      expect(result.data?['status'], 'failed');
+    }
+  });
 }

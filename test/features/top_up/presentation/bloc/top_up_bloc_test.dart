@@ -30,6 +30,8 @@ class _Repository implements TopUpRepository {
     ValidationFailure('not configured'),
   );
   int topUpCalls = 0;
+  int? lastAmountFils;
+  String? lastOptionId;
   Completer<Either<Failure, TransactionResult>>? topUpCompleter;
 
   @override
@@ -41,9 +43,11 @@ class _Repository implements TopUpRepository {
   Future<Either<Failure, TransactionResult>> performTopUp({
     required String beneficiaryId,
     required int amountFils,
-    required String optionId,
+    String? optionId,
   }) async {
     topUpCalls++;
+    lastAmountFils = amountFils;
+    lastOptionId = optionId;
     return topUpCompleter?.future ?? topUpResult;
   }
 }
@@ -199,6 +203,45 @@ void main() {
     );
     expect(completed.result?.totalAmountFils, 5300);
   });
+
+  test(
+    'custom amount clears the predefined option and submits without an id',
+    () async {
+      final repository = _Repository()
+        ..topUpResult = Right(
+          TransactionResult(
+            transactionId: 'FH-custom',
+            status: TopUpResultStatus.successful,
+            message: 'Done',
+            beneficiaryName: 'Sarah',
+            beneficiaryPhoneNumber: '+971501234567',
+            amountFils: 1200,
+            feeFils: 300,
+            totalFils: 1500,
+            createdAt: DateTime.utc(2026, 1, 1),
+          ),
+        );
+      final bloc = _createBloc(repository);
+      addTearDown(bloc.close);
+
+      bloc.add(const SelectBeneficiaryEvent(beneficiary));
+      bloc.add(const SelectTopUpAmountEvent(option));
+      await bloc.stream.firstWhere((state) => state.selectedOption == option);
+      bloc.add(const EnterCustomAmountEvent('12'));
+      final custom = await bloc.stream.firstWhere(
+        (state) => state.amountFils == 1200,
+      );
+      expect(custom.selectedOption, isNull);
+      expect(custom.canSubmit, isTrue);
+
+      bloc.add(const SubmitTopUpEvent());
+      await bloc.stream.firstWhere(
+        (state) => state.submissionStatus == TopUpSubmissionStatus.success,
+      );
+      expect(repository.lastAmountFils, 1200);
+      expect(repository.lastOptionId, isNull);
+    },
+  );
 
   test('prevents top-up submission while offline', () async {
     final repository = _Repository();

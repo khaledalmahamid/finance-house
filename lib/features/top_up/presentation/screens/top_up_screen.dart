@@ -36,9 +36,12 @@ class TopUpScreen extends StatefulWidget {
 
 /// Manages top-up screen initialization and interactions.
 class _TopUpScreenState extends State<TopUpScreen> {
+  late final TextEditingController amountController;
+
   @override
   void initState() {
     super.initState();
+    amountController = TextEditingController();
     final topUpBloc = context.read<TopUpBloc>();
     topUpBloc.add(const LoadTopUpOptionsEvent());
     if (widget.initialBeneficiary != null) {
@@ -52,6 +55,12 @@ class _TopUpScreenState extends State<TopUpScreen> {
     if (beneficiariesBloc.state.beneficiaries.isEmpty) {
       beneficiariesBloc.add(const LoadBeneficiariesEvent());
     }
+  }
+
+  @override
+  void dispose() {
+    amountController.dispose();
+    super.dispose();
   }
 
   @override
@@ -98,6 +107,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                 previous.options != current.options ||
                 previous.selectedBeneficiary != current.selectedBeneficiary ||
                 previous.selectedOption != current.selectedOption ||
+                previous.amountFils != current.amountFils ||
                 previous.submissionStatus != current.submissionStatus ||
                 previous.failure != current.failure,
             builder: (context, topUpState) =>
@@ -186,6 +196,9 @@ class _TopUpScreenState extends State<TopUpScreen> {
         quote: null,
         isProcessing: false,
         isOptionEnabled: null,
+        amountController: amountController,
+        onCustomAmountChanged: (value) =>
+            context.read<TopUpBloc>().add(EnterCustomAmountEvent(value)),
         onBack: () => context.pop(),
         onSelectBeneficiary: () =>
             _showBeneficiaryPicker(context, beneficiariesState.beneficiaries),
@@ -196,7 +209,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
     final wallet = walletState.walletBalance;
     final limits = walletState.monthlyLimit;
     final quote = TopUpRules.quoteFor(
-      option: topUpState.selectedOption,
+      amountFils: topUpState.amountFils,
       walletBalanceFils: wallet?.balanceFils,
       beneficiary: beneficiary,
       overallUsedFils: limits?.usedFils,
@@ -210,6 +223,9 @@ class _TopUpScreenState extends State<TopUpScreen> {
       overallRemainingFils: limits?.remainingFils,
       quote: quote,
       isProcessing: topUpState.isProcessing,
+      amountController: amountController,
+      onCustomAmountChanged: (value) =>
+          context.read<TopUpBloc>().add(EnterCustomAmountEvent(value)),
       isOptionEnabled: (option) =>
           wallet != null &&
           limits != null &&
@@ -222,8 +238,10 @@ class _TopUpScreenState extends State<TopUpScreen> {
       onBack: () => context.pop(),
       onSelectBeneficiary: () =>
           _showBeneficiaryPicker(context, beneficiariesState.beneficiaries),
-      onSelectAmount: (option) =>
-          context.read<TopUpBloc>().add(SelectTopUpAmountEvent(option)),
+      onSelectAmount: (option) {
+        amountController.clear();
+        context.read<TopUpBloc>().add(SelectTopUpAmountEvent(option));
+      },
       onConfirm: () => context.read<TopUpBloc>().add(const SubmitTopUpEvent()),
     );
   }
@@ -255,6 +273,7 @@ class _TopUpScreenState extends State<TopUpScreen> {
                     ? const Icon(Icons.check_circle, color: AppColors.primary)
                     : null,
                 onTap: () {
+                  amountController.clear();
                   context.read<TopUpBloc>().add(
                     SelectBeneficiaryEvent(beneficiary),
                   );

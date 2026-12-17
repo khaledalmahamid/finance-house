@@ -10,6 +10,6 @@ abstract class TopUpRepository {
   Future<Either<Failure, TransactionResult>> performTopUp({
     required String beneficiaryId,
     required int amountFils,
-    required String optionId,
+    String? optionId,
   });
 }

@@ -14,6 +14,8 @@ class MockApi {
   static const _responseDelay = Duration(milliseconds: 200);
   static const _maximumBeneficiaries = 5;
   static const _maximumNicknameLength = 20;
+  static const _minimumCustomTopUpFils = 500;
+  static const _maximumCustomTopUpFils = 10000;
   static const _overallLimitFils = 300000;
   static const _verifiedPerBeneficiaryLimitFils = 100000;
   static const _unverifiedPerBeneficiaryLimitFils = 50000;
@@ -261,8 +263,11 @@ class MockApi {
   Map<String, dynamic> _performTopUp(Map<String, dynamic> data) {
     _resetUsageIfNeeded();
     final beneficiaryId = data['beneficiary_id'] as String?;
-    final amountFils = data['amount_fils'] as int?;
-    final optionId = data['option_id'] as String?;
+    final rawAmountFils = data['amount_fils'];
+    final amountFils = rawAmountFils is int ? rawAmountFils : null;
+    final rawOptionId = data['option_id'];
+    final optionId = rawOptionId is String ? rawOptionId : null;
+    final hasInvalidOptionId = rawOptionId != null && rawOptionId is! String;
     final now = _clock().toUtc();
     final transactionId =
         'FH-${now.year % 100}${now.month.toString().padLeft(2, '0')}'
@@ -279,12 +284,23 @@ class MockApi {
       'created_at': now.toIso8601String(),
     };
     if (_topUpInProgress) return failure('A top-up is already processing.');
-    if (beneficiaryId == null || amountFils == null || optionId == null) {
+    if (beneficiaryId == null ||
+        amountFils == null ||
+        amountFils <= 0 ||
+        hasInvalidOptionId) {
       return failure('Please select a beneficiary and amount.');
     }
-    if (!_topUpAmountsFils.contains(amountFils) ||
-        optionId != 'top-up-$amountFils') {
-      return failure('The selected top-up amount is not available.');
+    if (optionId != null) {
+      if (!_topUpAmountsFils.contains(amountFils) ||
+          optionId != 'top-up-$amountFils') {
+        return failure('The selected top-up amount is not available.');
+      }
+    } else if (amountFils < _minimumCustomTopUpFils ||
+        amountFils > _maximumCustomTopUpFils ||
+        amountFils % 100 != 0) {
+      return failure(
+        'Custom top-up amounts must be whole AED values from 5 to 100.',
+      );
     }
     final index = _beneficiaries.indexWhere(
       (item) => item['id'] == beneficiaryId,

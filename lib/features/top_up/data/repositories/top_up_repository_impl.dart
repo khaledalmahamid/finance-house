@@ -53,7 +53,7 @@ class TopUpRepositoryImpl extends BaseRepository implements TopUpRepository {
   Future<Either<Failure, TransactionResult>> performTopUp({
     required String beneficiaryId,
     required int amountFils,
-    required String optionId,
+    String? optionId,
   }) {
     return execute(() async {
       final model = await remoteDataSource.performTopUp(

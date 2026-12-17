@@ -1,5 +1,4 @@
 import 'package:finance_house/features/beneficiaries/domain/entities/beneficiary.dart';
-import 'package:finance_house/features/top_up/domain/entities/top_up_option.dart';
 import 'package:finance_house/features/top_up/domain/top_up_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -116,11 +115,7 @@ void main() {
 
   test('builds a quote without duplicating financial calculations in UI', () {
     final quote = TopUpRules.quoteFor(
-      option: const TopUpOption(
-        id: 'top-up-5000',
-        label: 'AED 50',
-        amountFils: 5000,
-      ),
+      amountFils: 5000,
       walletBalanceFils: 100000,
       beneficiary: verifiedBeneficiary,
       overallUsedFils: 0,
@@ -130,5 +125,20 @@ void main() {
     expect(quote?.totalFils, 5300);
     expect(quote?.remainingWalletBalanceFils, 94700);
     expect(quote?.isValid, isTrue);
+  });
+
+  test('parses custom AED amounts into fils without floating-point math', () {
+    expect(TopUpRules.parseAmountToFils('5'), 500);
+    expect(TopUpRules.parseAmountToFils('100'), 10000);
+    expect(TopUpRules.parseAmountToFils('12'), 1200);
+  });
+
+  test('rejects invalid custom amounts', () {
+    expect(TopUpRules.parseAmountToFils('0'), isNull);
+    expect(TopUpRules.parseAmountToFils('4'), isNull);
+    expect(TopUpRules.parseAmountToFils('101'), isNull);
+    expect(TopUpRules.parseAmountToFils('-1'), isNull);
+    expect(TopUpRules.parseAmountToFils('12.5'), isNull);
+    expect(TopUpRules.parseAmountToFils('12 AED'), isNull);
   });
 }

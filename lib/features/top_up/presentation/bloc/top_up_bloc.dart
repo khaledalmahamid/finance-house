@@ -37,12 +37,28 @@ class TopUpBloc extends Bloc<TopUpEvent, TopUpState> {
         state.copyWith(
           selectedBeneficiary: event.beneficiary,
           selectedOption: null,
+          amountFils: null,
           failure: null,
         ),
       );
     });
     on<SelectTopUpAmountEvent>((event, emit) {
-      emit(state.copyWith(selectedOption: event.option, failure: null));
+      emit(
+        state.copyWith(
+          selectedOption: event.option,
+          amountFils: event.option?.amountFils,
+          failure: null,
+        ),
+      );
+    });
+    on<EnterCustomAmountEvent>((event, emit) {
+      emit(
+        state.copyWith(
+          selectedOption: null,
+          amountFils: TopUpRules.parseAmountToFils(event.value),
+          failure: null,
+        ),
+      );
     });
     on<SubmitTopUpEvent>((event, emit) => _submit(emit));
     on<ResetTopUpEvent>((event, emit) => emit(const TopUpInitial()));
@@ -133,7 +149,19 @@ class TopUpBloc extends Bloc<TopUpEvent, TopUpState> {
         return;
       }
 
-      final selectedBeneficiary = state.selectedBeneficiary!;
+      final selectedBeneficiary = state.selectedBeneficiary;
+      final amountFils = state.amountFils;
+      if (selectedBeneficiary == null || amountFils == null) {
+        emit(
+          state.copyWith(
+            submissionStatus: TopUpSubmissionStatus.failure,
+            failure: const ValidationFailure(
+              'Please enter a valid top-up amount.',
+            ),
+          ),
+        );
+        return;
+      }
       Beneficiary? beneficiary;
       for (final item in beneficiaries) {
         if (item.id == selectedBeneficiary.id) {
@@ -152,9 +180,8 @@ class TopUpBloc extends Bloc<TopUpEvent, TopUpState> {
         );
         return;
       }
-      final option = state.selectedOption!;
       if (!TopUpRules.canUseAmount(
-        amountFils: option.amountFils,
+        amountFils: amountFils,
         walletBalanceFils: balance.balanceFils,
         beneficiary: beneficiary,
         overallUsedFils: limits.usedFils,
@@ -173,8 +200,8 @@ class TopUpBloc extends Bloc<TopUpEvent, TopUpState> {
       final result = await performTopUp(
         PerformTopUpParams(
           beneficiaryId: beneficiary.id,
-          amountFils: option.amountFils,
-          optionId: option.id,
+          amountFils: amountFils,
+          optionId: state.selectedOption?.id,
         ),
       );
       result.fold(

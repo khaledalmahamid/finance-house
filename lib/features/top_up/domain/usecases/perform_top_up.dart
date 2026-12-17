@@ -25,12 +25,12 @@ class PerformTopUp extends BaseUseCase<TransactionResult, PerformTopUpParams> {
 class PerformTopUpParams extends Equatable {
   final String beneficiaryId;
   final int amountFils;
-  final String optionId;
+  final String? optionId;
 
   const PerformTopUpParams({
     required this.beneficiaryId,
     required this.amountFils,
-    required this.optionId,
+    this.optionId,
   });
 
   @override

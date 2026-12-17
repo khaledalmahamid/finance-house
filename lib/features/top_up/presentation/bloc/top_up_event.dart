@@ -31,6 +31,16 @@ class SelectTopUpAmountEvent extends TopUpEvent {
   List<Object?> get props => [option];
 }
 
+/// Updates the custom AED amount entered by the user.
+class EnterCustomAmountEvent extends TopUpEvent {
+  final String value;
+
+  const EnterCustomAmountEvent(this.value);
+
+  @override
+  List<Object?> get props => [value];
+}
+
 /// Requests top-up submission.
 class SubmitTopUpEvent extends TopUpEvent {
   const SubmitTopUpEvent();

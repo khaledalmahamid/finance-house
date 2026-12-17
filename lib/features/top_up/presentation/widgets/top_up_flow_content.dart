@@ -21,6 +21,8 @@ class TopUpFlowContent extends StatelessWidget {
   final int? overallRemainingFils;
   final TopUpQuote? quote;
   final bool isProcessing;
+  final TextEditingController amountController;
+  final ValueChanged<String> onCustomAmountChanged;
   final bool Function(TopUpOption option)? isOptionEnabled;
   final VoidCallback onBack;
   final VoidCallback onSelectBeneficiary;
@@ -37,6 +39,8 @@ class TopUpFlowContent extends StatelessWidget {
     required this.overallRemainingFils,
     required this.quote,
     required this.isProcessing,
+    required this.amountController,
+    required this.onCustomAmountChanged,
     required this.isOptionEnabled,
     required this.onBack,
     required this.onSelectBeneficiary,
@@ -80,6 +84,10 @@ class TopUpFlowContent extends StatelessWidget {
                   selectedOption: selectedOption,
                   isEnabled: isOptionEnabled,
                   onSelected: isProcessing ? null : onSelectAmount,
+                  amountController: amountController,
+                  onCustomAmountChanged: isProcessing
+                      ? null
+                      : onCustomAmountChanged,
                 ),
                 const SizedBox(height: 12),
                 TopUpFinancialInfo(
